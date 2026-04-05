@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BLOCKVALO - 5v5 Tactical FPS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--red:#ff4655;--blue:#7ec8e3;--yellow:#ffe44d;--dark:#0f1923;--darker:#07111a;--panel:rgba(15,25,35,0.92);--panel-border:rgba(126,200,227,0.25);--text:#ececec;--text-dim:#8a9bb0;--health:#4cff91;--armor:#7ec8e3;--white:#ffffff}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--darker);font-family:'Rajdhani',sans-serif;color:var(--text);overflow:hidden;user-select:none}
+#gameCanvas{position:fixed;top:0;left:0;width:100vw;height:100vh;display:block}
+.hidden{display:none!important}
+#mainMenu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:100}
+.menu-bg{position:absolute;inset:0;background:linear-gradient(135deg,#0f1923 0%,#1a0a0f 50%,#0a1520 100%)}
+.menu-bg::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 40px,rgba(126,200,227,0.03) 40px,rgba(126,200,227,0.03) 41px),repeating-linear-gradient(90deg,transparent,transparent 40px,rgba(126,200,227,0.03) 40px,rgba(126,200,227,0.03) 41px)}
+.menu-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:16px}
+.logo{font-size:72px;font-weight:700;letter-spacing:4px;text-transform:uppercase;line-height:1}
+.logo-block{color:var(--white)}
+.logo-valo{color:var(--red);text-shadow:0 0 30px rgba(255,70,85,0.6)}
+.tagline{font-size:14px;letter-spacing:8px;color:var(--text-dim);margin-bottom:24px}
+.menu-btn{background:transparent;border:1px solid var(--panel-border);color:var(--text);font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:600;padding:12px 48px;cursor:pointer;letter-spacing:3px;text-transform:uppercase;transition:all 0.2s;min-width:200px;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%)}
+.menu-btn:hover{background:rgba(126,200,227,0.1);border-color:var(--blue);color:var(--blue)}
+.menu-btn.primary{background:var(--red);border-color:var(--red);color:white}
+.menu-btn.primary:hover{background:#ff6b78;box-shadow:0 0 20px rgba(255,70,85,0.4)}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:0;height:0}
+#crosshair>div{position:absolute;background:rgba(255,255,255,0.9);box-shadow:0 0 2px black}
+.ch-top{width:2px;height:8px;top:-16px;left:-1px}
+.ch-bottom{width:2px;height:8px;top:8px;left:-1px}
+.ch-left{height:2px;width:8px;left:-16px;top:-1px}
+.ch-right{height:2px;width:8px;left:8px;top:-1px}
+.ch-dot{width:2px;height:2px;top:-1px;left:-1px;border-radius:50%}
+#topBar{position:absolute;top:0;left:50%;transform:translateX(-50%)}
+#teamScores{display:flex;align-items:center;gap:0;background:var(--panel);border:1px solid var(--panel-border);border-top:none;padding:6px 16px;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,10px 100%)}
+.team-score{display:flex;align-items:center;gap:8px;padding:0 16px}
+.team-label{font-size:11px;letter-spacing:2px;color:var(--text-dim)}
+.score-num{font-size:28px;font-weight:700}
+.team-a .score-num{color:var(--blue)}
+.team-b .score-num{color:var(--red)}
+.round-info{text-align:center;padding:0 20px;border-left:1px solid var(--panel-border);border-right:1px solid var(--panel-border)}
+#roundNum{font-size:11px;letter-spacing:2px;color:var(--text-dim);display:block}
+#roundTimer{font-family:'Share Tech Mono',monospace;font-size:22px;color:var(--yellow)}
+#statusBar{position:absolute;bottom:24px;left:24px;display:flex;flex-direction:column;gap:6px}
+#healthBar,#armorBar{display:flex;align-items:center;gap:8px}
+.stat-icon{font-size:14px;width:20px;text-align:center}
+.stat-fill-wrap{width:140px;height:6px;background:rgba(255,255,255,0.1);border-radius:3px;overflow:hidden}
+.stat-fill{height:100%;border-radius:3px;transition:width 0.3s}
+.stat-fill.health{background:var(--health);width:100%}
+.stat-fill.armor{background:var(--armor);width:0%}
+#healthNum,#armorNum{font-family:'Share Tech Mono',monospace;font-size:18px;font-weight:700;width:36px}
+#weaponHUD{position:absolute;bottom:24px;right:24px;text-align:right}
+#weaponName{font-size:13px;letter-spacing:3px;color:var(--text-dim);text-transform:uppercase;margin-bottom:4px}
+#ammoDisplay{font-family:'Share Tech Mono',monospace;font-size:40px;font-weight:700;line-height:1}
+#magAmmo{color:var(--white)}
+.ammo-sep{font-size:20px;color:var(--text-dim);margin:0 4px}
+#reserveAmmo{font-size:20px;color:var(--text-dim)}
+#weaponSlots{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
+.slot{width:28px;height:28px;border:1px solid var(--panel-border);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--text-dim);clip-path:polygon(4px 0%,100% 0%,calc(100% - 4px) 100%,0% 100%)}
+.slot.active{border-color:var(--blue);color:var(--blue);background:rgba(126,200,227,0.1)}
+#killFeed{position:absolute;top:70px;right:24px;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.kill-entry{background:var(--panel);border:1px solid var(--panel-border);padding:4px 10px;font-size:13px;animation:killFadeIn 0.2s ease,killFadeOut 0.5s ease 3s forwards;clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%)}
+.kill-entry .killer{color:var(--blue)}
+.kill-entry .victim{color:var(--red)}
+.kill-entry .wico{color:var(--yellow);margin:0 4px}
+@keyframes killFadeIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+@keyframes killFadeOut{from{opacity:1}to{opacity:0}}
+#hitMarker{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:24px;color:var(--red);font-weight:700;pointer-events:none}
+#reloadIndicator{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--yellow);padding:6px 20px;font-size:14px;letter-spacing:2px;color:var(--yellow);clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%)}
+#phaseBanner{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px;letter-spacing:6px;text-transform:uppercase;font-weight:700;background:var(--panel);border:1px solid var(--panel-border);padding:12px 40px;clip-path:polygon(12px 0%,100% 0%,calc(100% - 12px) 100%,0% 100%);animation:bannerAnim 0.3s ease}
+@keyframes bannerAnim{from{opacity:0;transform:translate(-50%,-50%) scaleX(0.5)}to{opacity:1;transform:translate(-50%,-50%) scaleX(1)}}
+#roundResult{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);font-size:32px;letter-spacing:4px;font-weight:700;text-transform:uppercase;animation:resultAnim 0.4s ease}
+@keyframes resultAnim{from{opacity:0;transform:translate(-50%,-50%) scale(0.7)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+#minimap{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);border:1px solid var(--panel-border);background:rgba(0,0,0,0.6)}
+#minimapCanvas{display:block}
+.minimap-label{text-align:center;font-size:9px;letter-spacing:2px;color:var(--text-dim);padding:2px 0}
+#forceFieldMsg{position:absolute;top:60%;left:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--blue);padding:8px 24px;font-size:14px;letter-spacing:2px;color:var(--blue);clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);opacity:0;pointer-events:none;transition:opacity 0.3s}
+#damageVignette{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,70,85,0.4) 100%);opacity:0;transition:opacity 0.1s}
+#buyMenu{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center}
+.buy-overlay{position:absolute;inset:0;background:rgba(7,17,26,0.85)}
+.buy-panel{position:relative;z-index:1;background:var(--panel);border:1px solid var(--panel-border);padding:24px;width:700px;max-width:95vw;clip-path:polygon(16px 0%,100% 0%,calc(100% - 16px) 100%,0% 100%)}
+.buy-header{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+.buy-header h2{font-size:22px;letter-spacing:3px;flex:1}
+.buy-timer{font-family:'Share Tech Mono',monospace;font-size:36px;color:var(--yellow);min-width:50px;text-align:right}
+.credits{font-size:18px;color:var(--yellow);letter-spacing:2px}
+.buy-categories{display:flex;gap:0;margin-bottom:16px;border-bottom:1px solid var(--panel-border)}
+.buy-cat{padding:8px 20px;font-size:13px;letter-spacing:2px;cursor:pointer;color:var(--text-dim);transition:all 0.15s}
+.buy-cat:hover{color:var(--text)}
+.buy-cat.active{color:var(--blue);border-bottom:2px solid var(--blue)}
+.buy-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;min-height:200px}
+.buy-item{background:rgba(126,200,227,0.05);border:1px solid var(--panel-border);padding:12px;cursor:pointer;transition:all 0.15s;clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%)}
+.buy-item:hover{background:rgba(126,200,227,0.15);border-color:var(--blue)}
+.buy-item.cant-afford{opacity:0.4;cursor:not-allowed}
+.buy-item-name{font-size:14px;font-weight:600;margin-bottom:4px}
+.buy-item-price{font-size:12px;color:var(--yellow)}
+.buy-item-stats{font-size:11px;color:var(--text-dim);margin-top:4px}
+#scoreboard{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(7,17,26,0.85)}
+.sb-panel{background:var(--panel);border:1px solid var(--panel-border);padding:24px;min-width:600px;clip-path:polygon(16px 0%,100% 0%,calc(100% - 16px) 100%,0% 100%)}
+.sb-panel h2{font-size:20px;letter-spacing:4px;margin-bottom:16px}
+#sbTable{width:100%;border-collapse:collapse}
+#sbTable th{text-align:left;padding:6px 12px;font-size:11px;letter-spacing:2px;color:var(--text-dim);border-bottom:1px solid var(--panel-border)}
+#sbTable td{padding:8px 12px;font-size:14px}
+#sbTable tr.me td{color:var(--blue)}
+#sbTable tr.enemy td{color:var(--red)}
+#gameOver{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(7,17,26,0.95)}
+.go-panel{text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px}
+.go-result{font-size:64px;font-weight:700;letter-spacing:8px}
+.go-result.win{color:var(--blue);text-shadow:0 0 40px rgba(126,200,227,0.5)}
+.go-result.lose{color:var(--red);text-shadow:0 0 40px rgba(255,70,85,0.5)}
+.go-score{font-size:28px;color:var(--text-dim);letter-spacing:4px}
+#deathScreen{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(255,70,85,0.1);pointer-events:none}
+.death-content{text-align:center}
+.death-title{font-size:48px;font-weight:700;letter-spacing:8px;color:var(--red);text-shadow:0 0 30px rgba(255,70,85,0.6)}
+#deathKiller{font-size:16px;color:var(--text-dim);margin:8px 0;letter-spacing:2px}
+.respawn-info{font-size:14px;color:var(--text-dim);letter-spacing:3px}
+#lockOverlay{position:fixed;inset:0;z-index:200;background:rgba(7,17,26,0.97);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.lock-content{text-align:center}
+.lock-title{font-size:56px;font-weight:700;letter-spacing:6px;margin-bottom:12px}
+.lock-sub{font-size:16px;letter-spacing:4px;color:var(--text-dim)}
+#controls-hint{position:fixed;bottom:16px;right:16px;z-index:201;font-size:11px;color:var(--text-dim);letter-spacing:1px;line-height:1.8;pointer-events:none}
+</style>
+</head>
+<body>
+
+<!-- MAIN MENU -->
+<div id="mainMenu">
+  <div class="menu-bg"></div>
+  <div class="menu-content">
+    <div class="logo"><span class="logo-block">BLOCK</span><span class="logo-valo">VALO</span></div>
+    <div class="tagline">TACTICAL BLOCK WARFARE</div>
+    <button id="playBtn" class="menu-btn primary">PLAY</button>
+  </div>
+</div>
+
+<!-- GAME CANVAS -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="crosshair">
+    <div class="ch-top"></div><div class="ch-bottom"></div>
+    <div class="ch-left"></div><div class="ch-right"></div>
+    <div class="ch-dot"></div>
+  </div>
+  <div id="topBar">
+    <div id="teamScores">
+      <div class="team-score team-a">
+        <span class="team-label">내 팀</span>
+        <span id="scoreA" class="score-num">0</span>
+      </div>
+      <div class="round-info">
+        <span id="roundNum">ROUND 1</span>
+        <div id="roundTimer">01:40</div>
+      </div>
+      <div class="team-score team-b">
+        <span id="scoreB" class="score-num">0</span>
+        <span class="team-label">적 팀</span>
+      </div>
+    </div>
+  </div>
+  <div id="statusBar">
+    <div id="healthBar">
+      <div class="stat-icon">❤</div>
+      <div class="stat-fill-wrap"><div id="healthFill" class="stat-fill health"></div></div>
+      <span id="healthNum">100</span>
+    </div>
+    <div id="armorBar">
+      <div class="stat-icon">🛡</div>
+      <div class="stat-fill-wrap"><div id="armorFill" class="stat-fill armor"></div></div>
+      <span id="armorNum">0</span>
+    </div>
+  </div>
+  <div id="weaponHUD">
+    <div id="weaponName">CLASSIC</div>
+    <div id="ammoDisplay">
+      <span id="magAmmo">12</span>
+      <span class="ammo-sep">/</span>
+      <span id="reserveAmmo">36</span>
+    </div>
+    <div id="weaponSlots">
+      <div class="slot" id="slot1">1</div>
+      <div class="slot active" id="slot2">2</div>
+      <div class="slot" id="slot3">3</div>
+    </div>
+  </div>
+  <div id="killFeed"></div>
+  <div id="hitMarker" class="hidden">✕</div>
+  <div id="reloadIndicator" class="hidden">재장전 중...</div>
+  <div id="phaseBanner" class="hidden"></div>
+  <div id="roundResult" class="hidden"></div>
+  <div id="minimap"><canvas id="minimapCanvas" width="150" height="150"></canvas><div class="minimap-label">MINIMAP</div></div>
+  <div id="forceFieldMsg">🛡 구매 구역 밖으로 나갈 수 없습니다</div>
+  <div id="damageVignette"></div>
+</div>
+
+<!-- BUY MENU -->
+<div id="buyMenu" class="hidden">
+  <div class="buy-overlay"></div>
+  <div class="buy-panel">
+    <div class="buy-header">
+      <h2>구매 단계</h2>
+      <div id="buyTimer" class="buy-timer">10</div>
+      <div id="playerCredits" class="credits">💰 800</div>
+    </div>
+    <div class="buy-categories">
+      <div class="buy-cat active" data-cat="rifles">라이플</div>
+      <div class="buy-cat" data-cat="pistols">권총</div>
+      <div class="buy-cat" data-cat="armor">방어구</div>
+    </div>
+    <div id="buyGrid" class="buy-grid"></div>
+    <button id="buyClose" class="menu-btn">구매 완료 (B)</button>
+  </div>
+</div>
+
+<!-- SCOREBOARD -->
+<div id="scoreboard" class="hidden">
+  <div class="sb-panel">
+    <h2>스코어보드</h2>
+    <table id="sbTable">
+      <thead><tr><th>플레이어</th><th>K</th><th>D</th><th>A</th><th>점수</th></tr></thead>
+      <tbody id="sbBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameOver" class="hidden">
+  <div class="go-panel">
+    <div id="goResult" class="go-result"></div>
+    <div id="goScore" class="go-score"></div>
+    <button id="goReplay" class="menu-btn primary">다시 플레이</button>
+    <button id="goMenu" class="menu-btn">메인 메뉴</button>
+  </div>
+</div>
+
+<!-- DEATH SCREEN -->
+<div id="deathScreen" class="hidden">
+  <div class="death-content">
+    <div class="death-title">ELIMINATED</div>
+    <div id="deathKiller"></div>
+    <div class="respawn-info">다음 라운드를 기다리세요...</div>
+  </div>
+</div>
+
+<!-- POINTER LOCK -->
+<div id="lockOverlay" class="hidden">
+  <div class="lock-content">
+    <div class="lock-title">BLOCKVALO</div>
+    <div class="lock-sub">클릭하여 마우스 잠금 / 게임 재개</div>
+  </div>
+</div>
+
+<div id="controls-hint" class="hidden">
+  WASD 이동 | SPACE 점프 | 좌클릭 발사 | 우클릭 ADS<br>
+  R 재장전 | 1/2/3 무기전환 | TAB 스코어보드 | B 구매완료
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ================================================================
+// WEAPONS
+// ================================================================
+const WEAPONS={vandal:{name:'VANDAL',slot:1,cost:2900,damage:40,headDamage:160,magSize:25,reserveAmmo:75,fireRate:9.75,reloadTime:2.5,range:80,spread:0.015,movePenalty:0.06,adsAvailable:true,adsFov:50,auto:true,color:0x8B7355},phantom:{name:'PHANTOM',slot:1,cost:2900,damage:35,headDamage:140,magSize:30,reserveAmmo:90,fireRate:11,reloadTime:2.5,range:70,spread:0.01,movePenalty:0.04,adsAvailable:true,adsFov:50,auto:true,color:0x2a4a6b},operator:{name:'OPERATOR',slot:1,cost:4700,damage:150,headDamage:255,magSize:5,reserveAmmo:20,fireRate:0.75,reloadTime:3.7,range:200,spread:0.0,movePenalty:0.3,adsAvailable:true,adsFov:20,auto:false,color:0x1a1a2e},guardian:{name:'GUARDIAN',slot:1,cost:2250,damage:65,headDamage:195,magSize:12,reserveAmmo:36,fireRate:4.75,reloadTime:2.5,range:100,spread:0.005,movePenalty:0.12,adsAvailable:true,adsFov:45,auto:false,color:0x556b2f},classic:{name:'CLASSIC',slot:2,cost:0,damage:26,headDamage:78,magSize:12,reserveAmmo:36,fireRate:6.75,reloadTime:1.75,range:35,spread:0.03,movePenalty:0.02,adsAvailable:false,auto:false,color:0x808080},sheriff:{name:'SHERIFF',slot:2,cost:800,damage:55,headDamage:145,magSize:6,reserveAmmo:24,fireRate:4.0,reloadTime:2.25,range:50,spread:0.02,movePenalty:0.1,adsAvailable:true,adsFov:55,auto:false,color:0xC0A060},knife:{name:'KNIFE',slot:3,cost:0,damage:50,headDamage:50,magSize:1,reserveAmmo:1,fireRate:2.0,reloadTime:0,range:2.5,spread:0,movePenalty:0,adsAvailable:false,auto:false,isMelee:true,color:0xCCCCCC}};
+const SHOP_ITEMS={rifles:[{id:'vandal',...WEAPONS.vandal},{id:'phantom',...WEAPONS.phantom},{id:'operator',...WEAPONS.operator},{id:'guardian',...WEAPONS.guardian}],pistols:[{id:'classic',...WEAPONS.classic},{id:'sheriff',...WEAPONS.sheriff}],armor:[{id:'light_armor',name:'LIGHT ARMOR',cost:400,armorAmount:25},{id:'heavy_armor',name:'HEAVY ARMOR',cost:1000,armorAmount:50}]};
+
+function createWeaponMesh(weaponId){
+  const w=WEAPONS[weaponId];if(!w)return null;
+  const g=new THREE.Group();
+  if(w.isMelee){
+    const blade=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.04,0.3),new THREE.MeshLambertMaterial({color:0xDDDDDD}));
+    blade.position.set(0,0,-0.15);
+    const handle=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.05,0.12),new THREE.MeshLambertMaterial({color:0x4a3020}));
+    handle.position.set(0,0,0.06);
+    g.add(blade,handle);
+  } else {
+    const body=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.1,0.5),new THREE.MeshLambertMaterial({color:w.color}));
+    const barrel=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.04,0.28),new THREE.MeshLambertMaterial({color:0x222222}));
+    barrel.position.set(0,0.035,-0.36);
+    const grip=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.12,0.06),new THREE.MeshLambertMaterial({color:0x1a1a1a}));
+    grip.position.set(0,-0.1,0.05);
+    const mag=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.1,0.07),new THREE.MeshLambertMaterial({color:0x333333}));
+    mag.position.set(0,-0.1,-0.05);
+    g.add(body,barrel,grip,mag);
+    if(w.slot===1){
+      const stock=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.07,0.16),new THREE.MeshLambertMaterial({color:w.color}));
+      stock.position.set(0,-0.015,0.28);g.add(stock);
+    }
+    if(weaponId==='operator'){
+      const scope=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.2,8),new THREE.MeshLambertMaterial({color:0x111111}));
+      scope.rotation.x=Math.PI/2;scope.position.set(0,0.085,-0.05);g.add(scope);
+    }
+  }
+  return g;
+}
+
+// ================================================================
+// UI MANAGER
+// ================================================================
+class UIManager{
+  constructor(){this.hitMarkerTimeout=null}
+  updateHealth(hp){const p=Math.max(0,hp/100)*100;document.getElementById('healthFill').style.width=p+'%';document.getElementById('healthNum').textContent=Math.max(0,Math.round(hp))}
+  updateArmor(a){const p=Math.max(0,a/50)*100;document.getElementById('armorFill').style.width=p+'%';document.getElementById('armorNum').textContent=Math.max(0,Math.round(a))}
+  updateAmmo(m,r){document.getElementById('magAmmo').textContent=m;document.getElementById('reserveAmmo').textContent=r;document.getElementById('magAmmo').style.color=m<=5?'#ff4655':''}
+  updateWeaponName(n){document.getElementById('weaponName').textContent=n}
+  updateSlots(s){for(let i=1;i<=3;i++)document.getElementById('slot'+i).classList.toggle('active',i===s)}
+  updateScore(a,b){document.getElementById('scoreA').textContent=a;document.getElementById('scoreB').textContent=b}
+  updateRound(r){document.getElementById('roundNum').textContent='ROUND '+r}
+  updateTimer(s){const m=Math.floor(s/60).toString().padStart(2,'0'),sc=Math.floor(s%60).toString().padStart(2,'0');document.getElementById('roundTimer').textContent=m+':'+sc;document.getElementById('roundTimer').style.color=s<=10?'#ff4655':''}
+  showHitMarker(kill=false){const h=document.getElementById('hitMarker');h.textContent=kill?'✕':'×';h.style.color=kill?'#ffe44d':'#ff4655';h.classList.remove('hidden');clearTimeout(this.hitMarkerTimeout);this.hitMarkerTimeout=setTimeout(()=>h.classList.add('hidden'),150)}
+  addKillFeed(killer,victim){const f=document.getElementById('killFeed');const e=document.createElement('div');e.className='kill-entry';e.innerHTML=`<span class="killer">${killer}</span><span class="wico">⚡</span><span class="victim">${victim}</span>`;f.appendChild(e);setTimeout(()=>e.remove(),3500);while(f.children.length>5)f.removeChild(f.firstChild)}
+  showReload(s){document.getElementById('reloadIndicator').classList.toggle('hidden',!s)}
+  showPhaseBanner(text,color='#ececec',dur=2500){const b=document.getElementById('phaseBanner');b.textContent=text;b.style.color=color;b.classList.remove('hidden');setTimeout(()=>b.classList.add('hidden'),dur)}
+  showRoundResult(text,color){const e=document.getElementById('roundResult');e.textContent=text;e.style.color=color;e.classList.remove('hidden');setTimeout(()=>e.classList.add('hidden'),3000)}
+  showBuyMenu(credits){document.getElementById('buyMenu').classList.remove('hidden');document.getElementById('playerCredits').textContent='💰 '+credits;document.getElementById('hud').classList.add('hidden');this.populateBuyGrid('rifles',credits)}
+  hideBuyMenu(){document.getElementById('buyMenu').classList.add('hidden');document.getElementById('hud').classList.remove('hidden')}
+  populateBuyGrid(cat,credits){const g=document.getElementById('buyGrid');g.innerHTML='';(SHOP_ITEMS[cat]||[]).forEach(item=>{const d=document.createElement('div');d.className='buy-item'+(item.cost>credits?' cant-afford':'');d.innerHTML=`<div class="buy-item-name">${item.name}</div><div class="buy-item-price">💰 ${item.cost}</div><div class="buy-item-stats">${item.armorAmount?'방어력 +'+item.armorAmount:item.damage?'데미지:'+item.damage+' | 탄창:'+item.magSize:''}</div>`;d.addEventListener('click',()=>{if(item.cost<=credits)document.dispatchEvent(new CustomEvent('buyItem',{detail:item}))});g.appendChild(d)})}
+  updateBuyTimer(s){document.getElementById('buyTimer').textContent=s;document.getElementById('buyTimer').style.color=s<=3?'#ff4655':''}
+  showDeath(k){document.getElementById('deathKiller').textContent=k?'사살: '+k:'';document.getElementById('deathScreen').classList.remove('hidden');document.getElementById('hud').classList.add('hidden')}
+  hideDeath(){document.getElementById('deathScreen').classList.add('hidden');document.getElementById('hud').classList.remove('hidden')}
+  showScoreboard(s){document.getElementById('scoreboard').classList.toggle('hidden',!s)}
+  updateScoreboard(players){const b=document.getElementById('sbBody');b.innerHTML='';players.sort((a,c)=>c.kills-a.kills).forEach(p=>{const tr=document.createElement('tr');tr.className=p.isPlayer?'me':(p.team==='a'?'':'enemy');tr.innerHTML=`<td>${p.isPlayer?'▶ ':''}${p.name} <small style="color:#8a9bb0">[${p.team==='a'?'내 팀':'적'}]</small></td><td>${p.kills}</td><td>${p.deaths}</td><td>${p.assists}</td><td>${p.kills*200-p.deaths*50}</td>`;b.appendChild(tr)})}
+  showGameOver(won,a,b){document.getElementById('gameOver').classList.remove('hidden');const r=document.getElementById('goResult');r.textContent=won?'승리!':'패배';r.className='go-result '+(won?'win':'lose');document.getElementById('goScore').textContent=a+' - '+b;document.getElementById('hud').classList.add('hidden');document.getElementById('buyMenu').classList.add('hidden')}
+  showLockOverlay(s){document.getElementById('lockOverlay').classList.toggle('hidden',!s)}
+  showDamageVignette(){const v=document.getElementById('damageVignette');v.style.opacity='1';setTimeout(()=>v.style.opacity='0',200)}
+  updateMinimap(player,bots){
+    const cv=document.getElementById('minimapCanvas');const ctx=cv.getContext('2d');const W=cv.width,H=cv.height,WORLD=100;
+    ctx.clearRect(0,0,W,H);ctx.fillStyle='rgba(15,25,35,0.9)';ctx.fillRect(0,0,W,H);
+    const wx=x=>((x+WORLD/2)/WORLD)*W;const wz=z=>((z+WORLD/2)/WORLD)*H;
+    ctx.fillStyle='rgba(50,70,90,0.6)';
+    ctx.fillRect(wx(-10),wz(32),wx(10)-wx(0),wz(14)-wz(0));
+    ctx.fillRect(wx(-10),wz(-46),wx(10)-wx(0),wz(14)-wz(0));
+    bots.forEach(b=>{if(!b.alive)return;ctx.beginPath();ctx.arc(wx(b.mesh.position.x),wz(b.mesh.position.z),4,0,Math.PI*2);ctx.fillStyle=b.team==='a'?'#3a7bd5':'#e53935';ctx.fill()});
+    if(player){ctx.beginPath();ctx.arc(wx(player.camera.position.x),wz(player.camera.position.z),5,0,Math.PI*2);ctx.fillStyle='#4cff91';ctx.fill();const fx=wx(player.camera.position.x)+Math.sin(player.yaw)*8;const fz=wz(player.camera.position.z)+Math.cos(player.yaw)*8;ctx.beginPath();ctx.moveTo(wx(player.camera.position.x),wz(player.camera.position.z));ctx.lineTo(fx,fz);ctx.strokeStyle='#4cff91';ctx.lineWidth=1.5;ctx.stroke()}
+  }
+  setCrosshairSpread(spread){const s=Math.min(spread*500,20);const top=document.querySelector('.ch-top');if(!top)return;document.querySelector('.ch-top').style.top=(-8-s)+'px';document.querySelector('.ch-bottom').style.top=(8+s)+'px';document.querySelector('.ch-left').style.left=(-8-s)+'px';document.querySelector('.ch-right').style.left=(8+s)+'px'}
+}
+
+// ================================================================
+// WORLD
+// ================================================================
+class World{
+  constructor(scene){
+    this.scene=scene;this.obstacles=[];
+    this.spawnA=new THREE.Vector3(0,0,38);
+    this.spawnB=new THREE.Vector3(0,0,-38);
+    this.buyZoneA={min:new THREE.Vector3(-10,0,30),max:new THREE.Vector3(10,4,48)};
+    this.buyZoneB={min:new THREE.Vector3(-10,0,-48),max:new THREE.Vector3(10,4,-30)};
+    this.build();
+  }
+  build(){this.addFloor();this.buildBaseA();this.buildBaseB();this.buildMid();this.buildLeftLane();this.buildRightLane();this.addLights();this.addSkybox();this.addProps()}
+  addFloor(){
+    const f=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshLambertMaterial({color:0x4a5568}));
+    f.rotation.x=-Math.PI/2;this.scene.add(f);
+    this.scene.add(new THREE.GridHelper(100,50,0x2d3748,0x2d3748));
+    const wm=new THREE.MeshLambertMaterial({color:0x2d3748});
+    [[-50,0,0,2,8,100],[50,0,0,2,8,100],[0,0,-50,100,8,2],[0,0,50,100,8,2]].forEach(([x,y,z,w,h,d])=>{
+      const wall=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wm);wall.position.set(x,y+4,z);this.scene.add(wall);this.obstacles.push(wall);
+    });
+  }
+  buildBaseA(){
+    const bf=new THREE.Mesh(new THREE.PlaneGeometry(22,18),new THREE.MeshLambertMaterial({color:0x1a3a5c}));bf.rotation.x=-Math.PI/2;bf.position.set(0,0.01,39);this.scene.add(bf);
+    this.box(0,2,47,22,4,2,0x1a3a5c);this.box(-11,2,39,2,4,16,0x1a3a5c);this.box(11,2,39,2,4,16,0x1a3a5c);
+    this.box(0,0.05,39,6,0.1,6,0x2a5a9c,false);this.sign('A BASE',0,5,44,0x3a7bd5);
+  }
+  buildBaseB(){
+    const bf=new THREE.Mesh(new THREE.PlaneGeometry(22,18),new THREE.MeshLambertMaterial({color:0x5c1a1a}));bf.rotation.x=-Math.PI/2;bf.position.set(0,0.01,-39);this.scene.add(bf);
+    this.box(0,2,-47,22,4,2,0x5c1a1a);this.box(-11,2,-39,2,4,16,0x5c1a1a);this.box(11,2,-39,2,4,16,0x5c1a1a);
+    this.box(0,0.05,-39,6,0.1,6,0x9c2a2a,false);this.sign('B BASE',0,5,-44,0xe53935);
+  }
+  buildMid(){
+    this.box(0,0.5,0,10,1,10,0x6b7280,true);
+    [[-4,1,-5,2,2,2],[4,1,-5,2,2,2],[-4,1,5,2,2,2],[4,1,5,2,2,2],[0,1,0,3,2,3]].forEach(([x,y,z,w,h,d])=>this.box(x,y+0.5,z,w,h,d,0x4b5563));
+    this.box(-15,3,0,8,6,14,0x374151);this.box(15,3,0,8,6,14,0x374151);
+    this.box(-11,0.5,0,6,1,2,0x4b5563,true);this.box(11,0.5,0,6,1,2,0x4b5563,true);
+  }
+  buildLeftLane(){
+    this.box(-28,2,10,2,4,20,0x374151);this.box(-22,1,18,6,2,4,0x6b7280);
+    this.box(-28,1,0,4,2,4,0x6b7280);this.box(-20,1,-8,5,2,5,0x4b5563);
+    this.box(-25,0.3,-10,12,0.6,12,0x5a6678,true);this.box(-35,3,0,2,6,40,0x2d3748);
+  }
+  buildRightLane(){
+    this.box(28,2,10,2,4,20,0x374151);this.box(22,1,18,6,2,4,0x6b7280);
+    this.box(28,1,0,4,2,4,0x6b7280);this.box(20,1,-8,5,2,5,0x4b5563);
+    this.box(25,0.3,-10,12,0.6,12,0x5a6678,true);this.box(35,3,0,2,6,40,0x2d3748);
+  }
+  addLights(){
+    this.scene.add(new THREE.AmbientLight(0xffffff,0.6));
+    const d=new THREE.DirectionalLight(0xffffff,0.8);d.position.set(20,40,20);d.castShadow=true;this.scene.add(d);
+    const bl=new THREE.PointLight(0x3a7bd5,1.5,25);bl.position.set(0,5,40);this.scene.add(bl);
+    const rl=new THREE.PointLight(0xe53935,1.5,25);rl.position.set(0,5,-40);this.scene.add(rl);
+  }
+  addSkybox(){
+    const sky=new THREE.Mesh(new THREE.SphereGeometry(200,16,16),new THREE.MeshBasicMaterial({color:0x0f1923,side:THREE.BackSide}));this.scene.add(sky);
+    this.scene.fog=new THREE.Fog(0x0f1923,40,90);
+  }
+  addProps(){
+    [[-8,0,15],[8,0,15],[-8,0,-15],[8,0,-15],[0,0,-22],[-12,0,-22],[12,0,-22],[0,0,22],[-12,0,22],[12,0,22]].forEach(([x,y,z])=>{
+      const isB=Math.random()>0.5;
+      const mesh=isB?new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.8,8),new THREE.MeshLambertMaterial({color:0x8B4513})):new THREE.Mesh(new THREE.BoxGeometry(0.8,0.8,0.8),new THREE.MeshLambertMaterial({color:0xd4a76a}));
+      mesh.position.set(x,0.4,z);this.scene.add(mesh);this.obstacles.push(mesh);
+    });
+  }
+  box(x,y,z,w,h,d,color,obs=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color}));m.position.set(x,y,z);this.scene.add(m);if(obs)this.obstacles.push(m);return m}
+  sign(text,x,y,z,color){const cv=document.createElement('canvas');cv.width=256;cv.height=64;const ctx=cv.getContext('2d');ctx.fillStyle='#'+color.toString(16).padStart(6,'0');ctx.font='bold 36px sans-serif';ctx.textAlign='center';ctx.fillText(text,128,44);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false}));sp.position.set(x,y,z);sp.scale.set(4,1,1);this.scene.add(sp)}
+  getObstacles(){return this.obstacles}
+  isInBuyZone(pos,team){const zone=team==='a'?this.buyZoneA:this.buyZoneB;return pos.x>=zone.min.x&&pos.x<=zone.max.x&&pos.z>=zone.min.z&&pos.z<=zone.max.z}
+  createForceFields(){
+    const ffA=this.box(0,4,30,22,8,0.2,0x3a7bd5,false);ffA.material.transparent=true;ffA.material.opacity=0.18;
+    const ffB=this.box(0,4,-30,22,8,0.2,0xe53935,false);ffB.material.transparent=true;ffB.material.opacity=0.18;
+    return{ffA,ffB};
+  }
+  getSpawnPositions(team,count){
+    const base=team==='a'?this.spawnA:this.spawnB;const offsets=[[0,0],[-3,2],[3,2],[-3,-2],[3,-2]];
+    return Array.from({length:count},(_,i)=>{const o=offsets[i%offsets.length];return new THREE.Vector3(base.x+o[0],0,base.z+o[1])});
+  }
+  checkCollision(pos,radius){
+    const pb=new THREE.Box3(new THREE.Vector3(pos.x-radius,pos.y,pos.z-radius),new THREE.Vector3(pos.x+radius,pos.y+1.8,pos.z+radius));
+    for(const obs of this.obstacles){obs.geometry.computeBoundingBox();const ob=new THREE.Box3().setFromObject(obs);if(pb.intersectsBox(ob))return true}
+    return false;
+  }
+}
+
+// ================================================================
+// BOT AI
+// ================================================================
+class Bot{
+  constructor(id,team,spawnPos,game){
+    this.id=id;this.team=team;this.game=game;
+    this.alive=true;this.health=100;this.armor=0;
+    this.kills=0;this.deaths=0;this.assists=0;
+    this.weaponId=team==='b'?'vandal':'phantom';
+    this.weapon=WEAPONS[this.weaponId];
+    this.magAmmo=this.weapon.magSize;this.reserveAmmo=this.weapon.reserveAmmo;
+    this.reloading=false;this.state='patrol';this.target=null;this.lastSeen=null;
+    this.patrolTarget=null;this.fireTimer=0;
+    this.aimError=0.05+Math.random()*0.1;
+    this.stuckTimer=0;this.lastPos=new THREE.Vector3();
+    this.mesh=this.createMesh(team);
+    this.mesh.position.copy(spawnPos);game.scene.add(this.mesh);
+    this.velocity=new THREE.Vector3();this.speed=3.8+Math.random()*0.6;
+    this.yaw=Math.random()*Math.PI*2;
+  }
+  createMesh(team){
+    const c=team==='a'?0x3a7bd5:0xe53935,skin=0xFFCBA4,g=new THREE.Group();
+    const m=new THREE.MeshLambertMaterial({color:c}),s=new THREE.MeshLambertMaterial({color:skin}),bl=new THREE.MeshLambertMaterial({color:0x111111});
+    const lm=new THREE.MeshLambertMaterial({color:team==='a'?0x1a4a9a:0x8b0000});
+    const torso=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.65,0.3),m);torso.position.y=1.05;
+    const head=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.45,0.45),s);head.position.y=1.6;
+    const eyeL=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.08,0.05),bl);eyeL.position.set(-0.1,1.65,0.23);
+    const eyeR=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.08,0.05),bl);eyeR.position.set(0.1,1.65,0.23);
+    const armL=new THREE.Mesh(new THREE.BoxGeometry(0.25,0.6,0.25),m);armL.position.set(-0.45,1.05,0);
+    const armR=new THREE.Mesh(new THREE.BoxGeometry(0.25,0.6,0.25),m);armR.position.set(0.45,1.05,0);
+    const legL=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.65,0.26),lm);legL.position.set(-0.17,0.35,0);
+    const legR=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.65,0.26),lm);legR.position.set(0.17,0.35,0);
+    g.add(torso,head,eyeL,eyeR,armL,armR,legL,legR);
+    const wm=createWeaponMesh(this.weaponId);if(wm){wm.position.set(0.45,1.0,-0.3);wm.rotation.y=Math.PI;wm.scale.setScalar(0.9);g.add(wm)}
+    // HP bar
+    const hbc=document.createElement('canvas');hbc.width=64;hbc.height=10;
+    this.hbCtx=hbc.getContext('2d');this.hbTex=new THREE.CanvasTexture(hbc);
+    this.hbSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:this.hbTex,depthTest:false}));
+    this.hbSprite.position.y=2.1;this.hbSprite.scale.set(0.8,0.12,1);g.add(this.hbSprite);
+    this.drawHP();
+    this.headBox=head;this.bodyBox=torso;
+    head.userData.isHead=true;head.userData.owner=this;torso.userData.owner=this;
+    armL.userData.owner=this;armR.userData.owner=this;legL.userData.owner=this;legR.userData.owner=this;
+    return g;
+  }
+  drawHP(){const ctx=this.hbCtx,p=Math.max(0,this.health/100);ctx.clearRect(0,0,64,10);ctx.fillStyle='#333';ctx.fillRect(0,0,64,10);ctx.fillStyle=p>0.5?'#4cff91':p>0.25?'#ffe44d':'#ff4655';ctx.fillRect(0,0,64*p,10);this.hbTex.needsUpdate=true}
+  update(dt,player,bots){
+    if(!this.alive)return;
+    this.mesh.rotation.y=this.yaw;
+    const t=performance.now()*0.003,moving=this.velocity.lengthSq()>0.01,sw=moving?Math.sin(t*3)*0.3:0;
+    if(this.mesh.children[6])this.mesh.children[6].rotation.x=sw;
+    if(this.mesh.children[7])this.mesh.children[7].rotation.x=-sw;
+    if(this.target){const dx=this.target.position.x-this.mesh.position.x,dz=this.target.position.z-this.mesh.position.z;this.yaw=Math.atan2(dx,dz)}
+    this.fireTimer-=dt;
+    if(this.state==='buy'){}
+    else if(this.state==='patrol')this.doPatrol(dt,player,bots);
+    else if(this.state==='chase')this.doChase(dt,player,bots);
+    else if(this.state==='attack')this.doAttack(dt,player,bots);
+    else if(this.state==='retreat')this.doRetreat(dt);
+    this.mesh.position.addScaledVector(this.velocity,dt);this.velocity.set(0,0,0);
+    this.mesh.position.y=0;
+    const dm=this.mesh.position.distanceTo(this.lastPos);
+    if(dm<0.01&&this.state!=='attack'){this.stuckTimer+=dt;if(this.stuckTimer>1.5){this.yaw+=Math.PI*0.5+Math.random()*Math.PI*0.5;this.patrolTarget=null;this.stuckTimer=0}}else this.stuckTimer=0;
+    this.lastPos.copy(this.mesh.position);
+    this.mesh.position.x=Math.max(-48,Math.min(48,this.mesh.position.x));
+    this.mesh.position.z=Math.max(-48,Math.min(48,this.mesh.position.z));
+  }
+  doPatrol(dt,player,bots){
+    if(this.canSee(player.camera.position)){this.target=player;this.state='chase';return}
+    const enemies=bots.filter(b=>b.team!==this.team&&b.alive&&this.canSee(b.mesh.position.clone().add(new THREE.Vector3(0,1.2,0))));
+    if(enemies.length>0){this.target={position:enemies[0].mesh.position,isBot:true,bot:enemies[0]};this.state='chase';return}
+    if(!this.patrolTarget||this.mesh.position.distanceTo(this.patrolTarget)<1.5)this.patrolTarget=this.getPatrolPt();
+    this.moveTo(this.patrolTarget,this.speed*0.7,dt);
+  }
+  doChase(dt,player,bots){
+    if(!this.target){this.state='patrol';return}
+    const tp=this.target.isBot?this.target.position:player.camera.position;
+    const dist=this.mesh.position.distanceTo(tp);
+    if(dist<(this.weapon.isMelee?3:18)){this.state='attack';return}
+    if(!this.canSee(tp)){if(this.lastSeen){this.moveTo(this.lastSeen,this.speed,dt);if(this.mesh.position.distanceTo(this.lastSeen)<2){this.lastSeen=null;this.state='patrol'}}else this.state='patrol';return}
+    this.lastSeen=tp.clone();this.moveTo(tp,this.speed,dt);
+  }
+  doAttack(dt,player,bots){
+    if(!this.target){this.state='patrol';return}
+    const tp=this.target.isBot?this.target.bot.mesh.position.clone().add(new THREE.Vector3(0,1.4,0)):player.camera.position;
+    const dist=this.mesh.position.distanceTo(tp);
+    if(dist>25&&!this.weapon.isMelee){this.state='chase';return}
+    const sd=new THREE.Vector3(-Math.sin(this.yaw+Math.PI/2),0,-Math.cos(this.yaw+Math.PI/2));
+    this.velocity.addScaledVector(sd,Math.sin(performance.now()*0.001)*this.speed*0.5);
+    if(this.fireTimer<=0&&this.magAmmo>0&&!this.reloading){this.shootAt(tp,player,bots);this.fireTimer=1/this.weapon.fireRate}
+    else if(this.magAmmo===0&&!this.reloading)this.startReload();
+    if(this.target.isBot&&!this.target.bot.alive){this.target=null;this.state='patrol'}
+  }
+  doRetreat(dt){const a=new THREE.Vector3(this.mesh.position.x+Math.sin(this.yaw+Math.PI)*5,0,this.mesh.position.z+Math.cos(this.yaw+Math.PI)*5);this.moveTo(a,this.speed*1.2,dt);if(this.health>30)this.state='patrol'}
+  shootAt(tp,player,bots){
+    if(this.magAmmo<=0||this.reloading)return;this.magAmmo--;
+    const ex=(Math.random()-0.5)*this.aimError*2,ey=(Math.random()-0.5)*this.aimError*2;
+    const origin=this.mesh.position.clone().add(new THREE.Vector3(0,1.5,0));
+    const dir=tp.clone().sub(origin).normalize();dir.x+=ex;dir.y+=ey;dir.normalize();
+    const ray=new THREE.Raycaster(origin,dir);
+    const ph=ray.intersectObjects([player.hitBody],true);
+    if(ph.length>0&&ph[0].distance<this.weapon.range){const dmg=ph[0].object.userData.isHead?this.weapon.headDamage:this.weapon.damage;player.takeDamage(dmg,this.id,ph[0].object.userData.isHead)}
+    bots.forEach(b=>{if(b.team!==this.team&&b.alive){const h=ray.intersectObjects([b.bodyBox,b.headBox],false);if(h.length>0&&h[0].distance<this.weapon.range){const dmg=h[0].object.userData.isHead?this.weapon.headDamage:this.weapon.damage;b.takeDamage(dmg,this)}}});
+    this.game.spawnMuzzleFlash(origin);
+  }
+  startReload(){if(this.reloading||this.reserveAmmo<=0)return;this.reloading=true;setTimeout(()=>{if(!this.alive)return;const n=Math.min(this.weapon.magSize-this.magAmmo,this.reserveAmmo);this.magAmmo+=n;this.reserveAmmo-=n;this.reloading=false},this.weapon.reloadTime*1000)}
+  takeDamage(amt,attacker,isHead=false){
+    if(!this.alive)return;
+    if(this.armor>0){const a=Math.min(this.armor,amt*0.3);this.armor-=a;amt-=a}
+    this.health-=amt;this.drawHP();
+    if(this.health<=0)this.die(attacker);
+    else{if(attacker&&typeof attacker==='object'&&attacker.team!==this.team){this.target={position:attacker.mesh.position,isBot:true,bot:attacker};this.state='attack'}else if(attacker==='player'){this.target=this.game.player;this.state='attack'}if(this.health<30)this.state='retreat'}
+  }
+  die(killer){
+    this.alive=false;this.health=0;
+    if(killer==='player'){this.game.player.kills++;this.game.ui.addKillFeed('플레이어',this.id)}
+    else if(killer&&killer.id){killer.kills++;this.game.ui.addKillFeed(killer.id,this.id)}
+    this.deaths++;this.mesh.rotation.z=Math.PI/2;this.mesh.position.y=-0.4;this.hbSprite.visible=false;
+    this.game.onBotDied(this);
+  }
+  respawn(pos){
+    this.alive=true;this.health=100;this.armor=0;this.magAmmo=this.weapon.magSize;this.reserveAmmo=this.weapon.reserveAmmo;
+    this.reloading=false;this.state='patrol';this.target=null;this.lastSeen=null;this.patrolTarget=null;
+    this.mesh.position.copy(pos);this.mesh.position.y=0;this.mesh.rotation.z=0;this.hbSprite.visible=true;this.drawHP();
+  }
+  canSee(tp){
+    const origin=this.mesh.position.clone().add(new THREE.Vector3(0,1.4,0));
+    const dist=this.mesh.position.distanceTo(tp);if(dist>30)return false;
+    const dir=tp.clone().sub(origin).normalize();
+    const ray=new THREE.Raycaster(origin,dir,0,dist);
+    const hits=ray.intersectObjects(this.game.world.getObstacles(),false);
+    return hits.length===0||hits[0].distance>=dist-0.5;
+  }
+  moveTo(target,speed,dt){
+    const dir=new THREE.Vector3(target.x-this.mesh.position.x,0,target.z-this.mesh.position.z);
+    if(dir.lengthSq()<0.01)return;dir.normalize();this.velocity.addScaledVector(dir,speed);this.yaw=Math.atan2(dir.x,dir.z);
+  }
+  getPatrolPt(){const s=this.team==='a'?1:-1;return new THREE.Vector3((Math.random()-0.5)*60,0,s*(10+Math.random()*20))}
+}
+
+// ================================================================
+// PLAYER
+// ================================================================
+class Player{
+  constructor(game,scene){
+    this.game=game;this.scene=scene;
+    this.alive=true;this.health=100;this.armor=0;this.credits=800;
+    this.kills=0;this.deaths=0;this.isLocked=false;this.isADS=false;
+    this.weapons={1:null,2:'classic',3:'knife'};
+    this.currentSlot=2;this.currentWeaponId='classic';
+    this.magAmmo=WEAPONS.classic.magSize;this.reserveAmmo=WEAPONS.classic.reserveAmmo;
+    this.reloading=false;this.fireTimer=0;this.reloadTimer=0;
+    this.yaw=0;this.pitch=0;this.velocity=new THREE.Vector3();
+    this.onGround=true;this.isMoving=false;this.currentSpread=WEAPONS.classic.spread;
+    this.camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.05,200);
+    this.camera.position.set(0,1.7,38);scene.add(this.camera);
+    this.viewModel=new THREE.Group();this.camera.add(this.viewModel);
+    this.updateViewModel();
+    this.hitBody=new THREE.Mesh(new THREE.BoxGeometry(0.5,1.6,0.4),new THREE.MeshBasicMaterial({visible:false}));
+    this.hitBody.position.copy(this.camera.position);this.hitBody.position.y-=0.7;scene.add(this.hitBody);
+    this.headHitBox=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.4,0.4),new THREE.MeshBasicMaterial({visible:false}));
+    this.headHitBox.userData.isHead=true;scene.add(this.headHitBox);
+    this.setupInput();
+    game.ui.updateAmmo(this.magAmmo,this.reserveAmmo);
+    game.ui.updateWeaponName(WEAPONS[this.currentWeaponId].name);
+  }
+  setupInput(){
+    this.keys={};this.mouseLeft=false;
+    document.addEventListener('keydown',e=>{
+      this.keys[e.code]=true;
+      if(e.code==='KeyR'&&this.alive&&!this.reloading)this.startReload();
+      if(e.code==='Digit1')this.switchWeapon(1);
+      if(e.code==='Digit2')this.switchWeapon(2);
+      if(e.code==='Digit3')this.switchWeapon(3);
+      if(e.code==='Tab'){e.preventDefault();this.game.ui.showScoreboard(true);this.game.ui.updateScoreboard([{name:'나 (YOU)',team:'a',isPlayer:true,kills:this.kills,deaths:this.deaths,assists:0},...this.game.bots.map(b=>({name:b.id,team:b.team,isPlayer:false,kills:b.kills,deaths:b.deaths,assists:b.assists}))])}
+      if(e.code==='KeyB'&&this.game.phase==='buy')this.game.endBuyPhase();
+    });
+    document.addEventListener('keyup',e=>{delete this.keys[e.code];if(e.code==='Tab')this.game.ui.showScoreboard(false)});
+    document.addEventListener('mousedown',e=>{if(!this.isLocked)return;if(e.button===0)this.mouseLeft=true;if(e.button===2){this.startADS()}});
+    document.addEventListener('mouseup',e=>{if(e.button===0)this.mouseLeft=false;if(e.button===2)this.stopADS()});
+    document.addEventListener('mousemove',e=>{if(!this.isLocked)return;this.yaw-=e.movementX*0.002;this.pitch-=e.movementY*0.002;this.pitch=Math.max(-Math.PI/2.5,Math.min(Math.PI/2.5,this.pitch))});
+    document.addEventListener('contextmenu',e=>e.preventDefault());
+  }
+  update(dt){
+    if(!this.alive)return;
+    this.fireTimer-=dt;
+    const move=new THREE.Vector3();
+    if(this.keys['KeyW'])move.z-=1;if(this.keys['KeyS'])move.z+=1;
+    if(this.keys['KeyA'])move.x-=1;if(this.keys['KeyD'])move.x+=1;
+    this.isMoving=move.lengthSq()>0;
+    const w=WEAPONS[this.currentWeaponId];
+    if(this.isMoving){
+      move.normalize();
+      const wm=new THREE.Vector3(move.x*Math.cos(this.yaw)+move.z*Math.sin(this.yaw),0,-move.x*Math.sin(this.yaw)+move.z*Math.cos(this.yaw));
+      this.currentSpread=w.spread+(w.movePenalty||0.05);
+      this.camera.position.addScaledVector(wm,5*dt);
+      const t=performance.now();
+      this.camera.position.y=1.7+Math.sin(t*0.007)*0.04;
+      this.viewModel.position.x=0.2+Math.sin(t*0.0035)*0.006;
+      this.viewModel.position.y=-0.3+Math.sin(t*0.007)*0.02;
+    } else {
+      this.currentSpread=w.spread;this.camera.position.y=1.7;
+    }
+    if(this.keys['Space']&&this.onGround){this.velocity.y=6;this.onGround=false;this.currentSpread+=0.08}
+    if(!this.onGround){this.velocity.y-=18*dt;this.camera.position.y+=this.velocity.y*dt;if(this.camera.position.y<=1.7){this.camera.position.y=1.7;this.onGround=true;this.velocity.y=0}}
+    const cp=this.camera.position.clone();cp.y=0;if(this.game.world.checkCollision(cp,0.4)){if(this.isMoving){this.camera.position.x-=(move.x*Math.cos(this.yaw)+move.z*Math.sin(this.yaw))*5*dt;this.camera.position.z-=(-move.x*Math.sin(this.yaw)+move.z*Math.cos(this.yaw))*5*dt}}
+    // Force field
+    if(this.game.phase==='buy'){
+      if(this.camera.position.z<30){this.camera.position.z=30;const ff=document.getElementById('forceFieldMsg');ff.style.opacity='1';clearTimeout(this._fft);this._fft=setTimeout(()=>ff.style.opacity='0',1200)}
+      if(this.camera.position.z>48)this.camera.position.z=48;
+      this.camera.position.x=Math.max(-10,Math.min(10,this.camera.position.x));
+    } else {
+      this.camera.position.x=Math.max(-48,Math.min(48,this.camera.position.x));
+      this.camera.position.z=Math.max(-48,Math.min(48,this.camera.position.z));
+    }
+    if(this.mouseLeft&&!this.reloading&&this.alive){if(w.auto)this.tryShoot();else if(this.fireTimer<=-0.05)this.tryShoot()}
+    if(this.magAmmo===0&&!this.reloading&&this.reserveAmmo>0)this.startReload();
+    if(this.reloading){this.reloadTimer-=dt;if(this.reloadTimer<=0)this.finishReload()}
+    this.camera.rotation.order='YXZ';this.camera.rotation.y=this.yaw;this.camera.rotation.x=this.pitch;
+    const tf=this.isADS?(w.adsFov||55):75;this.camera.fov+=(tf-this.camera.fov)*0.2;this.camera.updateProjectionMatrix();
+    this.game.ui.setCrosshairSpread(this.currentSpread);
+    this.hitBody.position.copy(this.camera.position);this.hitBody.position.y-=0.7;
+    this.headHitBox.position.copy(this.camera.position);this.headHitBox.position.y-=0.05;
+  }
+  tryShoot(){
+    const w=WEAPONS[this.currentWeaponId];
+    if(this.fireTimer>0||this.magAmmo<=0||w.isMelee)return;
+    this.magAmmo--;this.fireTimer=1/w.fireRate;
+    this.game.ui.updateAmmo(this.magAmmo,this.reserveAmmo);
+    const sx=(Math.random()-0.5)*this.currentSpread*2,sy=(Math.random()-0.5)*this.currentSpread*2;
+    const dir=new THREE.Vector3(sx,sy,-1);dir.applyEuler(this.camera.rotation).normalize();
+    const ray=new THREE.Raycaster(this.camera.position.clone(),dir,0,w.range||100);
+    const botMeshes=[];this.game.bots.forEach(b=>{if(b.alive)botMeshes.push(b.bodyBox,b.headBox)});
+    const wh=ray.intersectObjects(this.game.world.getObstacles(),false);
+    const bh=ray.intersectObjects(botMeshes,false);
+    let hit=false,isKill=false;
+    if(bh.length>0){const cl=bh[0],wd=wh.length>0?wh[0].distance:Infinity;if(cl.distance<wd){const t=cl.object.userData.owner;if(t&&t.team==='b'&&t.alive){const dmg=cl.object.userData.isHead?w.headDamage:w.damage;t.takeDamage(dmg,'player',cl.object.userData.isHead);hit=true;isKill=!t.alive;this.game.spawnMuzzleFlash(cl.point)}}}
+    if(!hit&&wh.length>0)this.game.spawnMuzzleFlash(wh[0].point);
+    this.doKick();if(hit)this.game.ui.showHitMarker(isKill);
+    const mp=new THREE.Vector3(0,-0.28,-0.6);mp.applyMatrix4(this.camera.matrixWorld);this.game.spawnMuzzleFlash(mp);
+  }
+  doKick(){this.viewModel.position.z+=0.04;this.viewModel.rotation.x-=0.06;setTimeout(()=>{this.viewModel.position.z=0;this.viewModel.rotation.x=0},80)}
+  startReload(){const w=WEAPONS[this.currentWeaponId];if(w.isMelee||this.reloading||this.reserveAmmo<=0||this.magAmmo===w.magSize)return;this.reloading=true;this.reloadTimer=w.reloadTime;this.game.ui.showReload(true)}
+  finishReload(){const w=WEAPONS[this.currentWeaponId];const n=Math.min(w.magSize-this.magAmmo,this.reserveAmmo);this.magAmmo+=n;this.reserveAmmo-=n;this.reloading=false;this.game.ui.showReload(false);this.game.ui.updateAmmo(this.magAmmo,this.reserveAmmo)}
+  switchWeapon(slot){let wid=slot===1&&this.weapons[1]?this.weapons[1]:slot===2?this.weapons[2]:slot===3?this.weapons[3]:null;if(!wid||wid===this.currentWeaponId)return;this.currentSlot=slot;this.currentWeaponId=wid;const w=WEAPONS[wid];this.magAmmo=w.magSize;this.reserveAmmo=w.reserveAmmo;this.reloading=false;this.fireTimer=0.3;this.game.ui.updateAmmo(this.magAmmo,this.reserveAmmo);this.game.ui.updateWeaponName(w.name);this.game.ui.updateSlots(slot);this.updateViewModel();this.stopADS()}
+  buyWeapon(id){const w=WEAPONS[id];this.weapons[w.slot]=id;this.switchWeapon(w.slot)}
+  startADS(){const w=WEAPONS[this.currentWeaponId];if(!w.adsAvailable)return;this.isADS=true;this.viewModel.position.set(0,-0.26,-0.35)}
+  stopADS(){this.isADS=false;this.viewModel.position.set(0.2,-0.3,-0.4)}
+  updateViewModel(){while(this.viewModel.children.length)this.viewModel.remove(this.viewModel.children[0]);const wm=createWeaponMesh(this.currentWeaponId);if(wm){this.viewModel.add(wm);this.viewModel.position.set(0.2,-0.3,-0.4);this.viewModel.scale.setScalar(1.2)}}
+  takeDamage(amt,kid,isHead=false){if(!this.alive)return;if(this.armor>0){const a=Math.min(this.armor,amt*0.3);this.armor-=a;amt-=a;this.game.ui.updateArmor(this.armor)}this.health-=amt;this.game.ui.updateHealth(this.health);this.game.ui.showDamageVignette();if(this.health<=0)this.die(kid)}
+  die(kid){this.alive=false;this.health=0;this.deaths++;document.exitPointerLock();const k=this.game.bots.find(b=>b.id===kid)||{id:kid||'?'};this.game.ui.addKillFeed(k.id,'플레이어');if(k.kills!==undefined)k.kills++;this.game.ui.showDeath(k.id);this.game.checkRoundEnd&&this.game.checkRoundEnd()}
+  respawn(pos){this.alive=true;this.health=100;this.armor=0;this.camera.position.copy(pos);this.camera.position.y=1.7;const w=WEAPONS[this.currentWeaponId];this.magAmmo=w.magSize;this.reserveAmmo=w.reserveAmmo;this.reloading=false;this.fireTimer=0;this.game.ui.updateHealth(100);this.game.ui.updateArmor(0);this.game.ui.updateAmmo(this.magAmmo,this.reserveAmmo);this.game.ui.hideDeath()}
+}
+
+// ================================================================
+// GAME
+// ================================================================
+class Game{
+  constructor(){
+    this.phase='menu';this.scoreA=0;this.scoreB=0;this.round=1;
+    this.roundTimer=100;this.buyTimer=10;this.bots=[];
+    this.ui=new UIManager();this.particles=[];this.muzzleFlashes=[];
+    this.setupRenderer();this.setupScene();this.setupEvents();
+  }
+  setupRenderer(){
+    this.canvas=document.getElementById('gameCanvas');
+    this.renderer=new THREE.WebGLRenderer({canvas:this.canvas,antialias:true});
+    this.renderer.setSize(innerWidth,innerHeight);
+    this.renderer.shadowMap.enabled=true;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    window.addEventListener('resize',()=>{this.renderer.setSize(innerWidth,innerHeight);if(this.player){this.player.camera.aspect=innerWidth/innerHeight;this.player.camera.updateProjectionMatrix()}});
+  }
+  setupScene(){this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x0f1923)}
+  setupEvents(){
+    document.getElementById('playBtn').addEventListener('click',()=>this.startGame());
+    document.getElementById('buyClose').addEventListener('click',()=>this.endBuyPhase());
+    document.getElementById('goReplay').addEventListener('click',()=>location.reload());
+    document.getElementById('goMenu').addEventListener('click',()=>location.reload());
+    document.querySelectorAll('.buy-cat').forEach(c=>c.addEventListener('click',()=>{document.querySelectorAll('.buy-cat').forEach(x=>x.classList.remove('active'));c.classList.add('active');this.ui.populateBuyGrid(c.dataset.cat,this.player.credits)}));
+    document.addEventListener('buyItem',e=>this.handleBuyItem(e.detail));
+    document.getElementById('lockOverlay').addEventListener('click',()=>this.canvas.requestPointerLock());
+    document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===this.canvas;this.ui.showLockOverlay(!locked&&this.phase==='live');if(this.player)this.player.isLocked=locked});
+  }
+  startGame(){
+    document.getElementById('mainMenu').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('controls-hint').classList.remove('hidden');
+    this.world=new World(this.scene);
+    this.forceFields=this.world.createForceFields();
+    this.forceFields.ffA.visible=false;this.forceFields.ffB.visible=false;
+    this.player=new Player(this,this.scene);
+    this.spawnBots();this.startBuyPhase();
+    this.lastTime=performance.now();
+    requestAnimationFrame(t=>this.loop(t));
+  }
+  spawnBots(){
+    this.bots=[];
+    const names=['SAGE','JETT','REYNA','OMEN','VIPER','BREACH','RAZE','SOVA','KILLJOY'];
+    let ni=0;
+    this.world.getSpawnPositions('a',4).forEach(p=>this.bots.push(new Bot(names[ni++],'a',p,this)));
+    this.world.getSpawnPositions('b',5).forEach(p=>this.bots.push(new Bot(names[ni++],'b',p,this)));
+  }
+  startBuyPhase(){
+    this.phase='buy';this.buyTimer=10;
+    this.ui.updateRound(this.round);
+    let ai=0,bi=0;
+    const sa=this.world.getSpawnPositions('a',4),sb=this.world.getSpawnPositions('b',5);
+    this.bots.forEach(b=>{b.team==='a'?b.respawn(sa[ai++%4]):b.respawn(sb[bi++%5]);b.state='buy'});
+    this.player.respawn(this.world.spawnA.clone());
+    if(this.round===1)this.player.credits=800;else this.player.credits=Math.min(9000,this.player.credits+3000);
+    this.forceFields.ffA.visible=true;this.forceFields.ffB.visible=true;
+    this.ui.showBuyMenu(this.player.credits);
+    this.ui.showPhaseBanner('라운드 '+this.round+' — 구매 단계','#ffe44d');
+  }
+  endBuyPhase(){
+    this.phase='live';this.roundTimer=100;
+    this.forceFields.ffA.visible=false;this.forceFields.ffB.visible=false;
+    this.bots.forEach(b=>b.state='patrol');
+    this.ui.hideBuyMenu();
+    this.ui.showPhaseBanner('전투 개시!','#ff4655',1500);
+    this.canvas.requestPointerLock();
+  }
+  handleBuyItem(item){
+    if(item.cost>this.player.credits)return;
+    if(item.armorAmount){this.player.armor=Math.min(50,this.player.armor+item.armorAmount);this.player.credits-=item.cost;this.ui.updateArmor(this.player.armor)}
+    else if(item.slot){this.player.buyWeapon(item.id);this.player.credits-=item.cost}
+    document.getElementById('playerCredits').textContent='💰 '+this.player.credits;
+    this.ui.populateBuyGrid(document.querySelector('.buy-cat.active').dataset.cat,this.player.credits);
+  }
+  loop(ts){
+    requestAnimationFrame(t=>this.loop(t));
+    const dt=Math.min((ts-this.lastTime)/1000,0.05);this.lastTime=ts;
+    if(this.phase==='live'||this.phase==='buy')this.update(dt);
+    this.renderer.render(this.scene,this.player?this.player.camera:new THREE.PerspectiveCamera());
+  }
+  update(dt){
+    if(this.phase==='buy'){
+      this.buyTimer-=dt;this.ui.updateBuyTimer(Math.ceil(this.buyTimer));
+      if(this.buyTimer<=0)this.endBuyPhase();
+      if(this.player)this.player.update(dt);
+      this.ui.updateMinimap(this.player,this.bots);return;
+    }
+    this.roundTimer-=dt;this.ui.updateTimer(this.roundTimer);
+    if(this.roundTimer<=0){this.endRound('b');return}
+    if(this.player)this.player.update(dt);
+    this.bots.forEach(b=>b.update(dt,this.player,this.bots));
+    this.checkRoundEnd();this.updateParticles(dt);
+    this.ui.updateMinimap(this.player,this.bots);
+  }
+  checkRoundEnd(){
+    if(this.phase!=='live')return;
+    const aA=this.bots.filter(b=>b.team==='a'&&b.alive).length;
+    const aB=this.bots.filter(b=>b.team==='b'&&b.alive).length;
+    if(!this.player.alive&&aA===0)this.endRound('b');
+    else if(aB===0)this.endRound('a');
+  }
+  endRound(w){
+    if(this.phase==='round_end'||this.phase==='game_over')return;
+    this.phase='round_end';
+    if(w==='a'){this.scoreA++;this.ui.showRoundResult('아군 승리!','#3a7bd5');this.player.credits+=3000}
+    else{this.scoreB++;this.ui.showRoundResult('적군 승리','#e53935');this.player.credits+=1900}
+    this.ui.updateScore(this.scoreA,this.scoreB);this.round++;
+    if(this.scoreA>=13||this.scoreB>=13){setTimeout(()=>this.endGame(),3000);return}
+    setTimeout(()=>{this.ui.hideDeath();this.startBuyPhase()},3000);
+  }
+  endGame(){this.phase='game_over';document.exitPointerLock();this.ui.showGameOver(this.scoreA>this.scoreB,this.scoreA,this.scoreB)}
+  onBotDied(bot){if(bot.team==='b')this.player.credits+=200}
+  spawnMuzzleFlash(pos){
+    const f=new THREE.Mesh(new THREE.SphereGeometry(0.12,6,6),new THREE.MeshBasicMaterial({color:0xffe44d}));
+    f.position.copy(pos);this.scene.add(f);this.muzzleFlashes.push({mesh:f,life:0.06});
+    for(let i=0;i<3;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(0.04,4,4),new THREE.MeshBasicMaterial({color:0xff8c00,transparent:true}));p.position.copy(pos);const v=new THREE.Vector3((Math.random()-0.5)*3,Math.random()*3,(Math.random()-0.5)*3);this.scene.add(p);this.particles.push({mesh:p,vel:v,life:0.4})}
+  }
+  updateParticles(dt){
+    this.muzzleFlashes=this.muzzleFlashes.filter(f=>{f.life-=dt;if(f.life<=0){this.scene.remove(f.mesh);return false}return true});
+    this.particles=this.particles.filter(p=>{p.life-=dt;p.vel.y-=10*dt;p.mesh.position.addScaledVector(p.vel,dt);p.mesh.material.opacity=p.life*2;if(p.life<=0){this.scene.remove(p.mesh);return false}return true});
+  }
+}
+
+window.addEventListener('load',()=>window.G=new Game());
+</script>
+</body>
+</html>
